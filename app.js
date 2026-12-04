@@ -1,9 +1,7 @@
 "use strict";
 
-// After `npx wrangler deploy`, put the workers.dev URL here.
-const PROXY_URL = "https://uber-brl-proxy.YOUR-SUBDOMAIN.workers.dev";
-
 const REFRESH_MS = 60_000;
+const SHARES_KEY = "uber-brl-shares";
 const TZ = "America/Sao_Paulo";
 
 const PERIODS = {
@@ -82,15 +80,18 @@ function pctChange(points, pick) {
   return points.map((p) => ({ t: p.t, v: pick(p) / v0 - 1 }));
 }
 
-function isLocalHost() {
-  const host = location.hostname;
-  return host === "localhost" || host === "127.0.0.1" || host === "::1";
+function parseShares(raw) {
+  const text = String(raw || "").trim().replace(/\s/g, "");
+  if (!text) return null;
+  const normalized = text.includes(",") && !text.includes(".") ? text.replace(",", ".") : text.replace(/,/g, "");
+  const n = Number(normalized);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  return n;
 }
 
 function endpoint(symbol, spec) {
-  const BASE = isLocalHost() ? "http://127.0.0.1:8787" : PROXY_URL;
-  const path = `/v8/finance/chart/${encodeURIComponent(symbol)}?range=${encodeURIComponent(spec.range)}&interval=${encodeURIComponent(spec.interval)}`;
-  return `${BASE.replace(/\/$/, "")}${path}`;
+  const q = new URLSearchParams({ symbol, range: spec.range, interval: spec.interval });
+  return `/api/chart?${q}`;
 }
 
 function netMessage() {
@@ -250,6 +251,7 @@ function init() {
     pctChart?.destroy();
     priceChart = null;
     pctChart = null;
+    document.querySelector("#position").hidden = true;
   }
 
   function axisTitle(text, color) {
@@ -277,6 +279,7 @@ function init() {
     document.querySelector('[data-card="brl"] [data-hint]').textContent =
       `Dólar usado neste preço: ${fxFmt.format(rows[rows.length - 1].fx)}`;
     document.querySelector("#bar-size").textContent = BAR[spec.interval] || "";
+    updatePosition(model);
 
     document.querySelector("#chart-price").setAttribute(
       "aria-label",
@@ -517,7 +520,24 @@ function init() {
 
   function arm() {
     clearInterval(timer);
+    if (document.hidden) return;
     timer = setInterval(refresh, REFRESH_MS);
+  }
+
+  function updatePosition(model) {
+    const section = document.querySelector("#position");
+    const shares = parseShares(document.querySelector("#shares").value);
+    if (!model || shares == null) {
+      section.hidden = true;
+      return;
+    }
+    section.hidden = false;
+    const brl0 = model.rows[0].brl;
+    const brl1 = model.rows[model.rows.length - 1].brl;
+    const usd0 = model.stock[0].v;
+    const usd1 = model.stock[model.stock.length - 1].v;
+    setCard("pos-brl", fmtValue("brl", shares * brl1), movement("brl", shares * brl0, shares * brl1));
+    setCard("pos-usd", fmtValue("usd", shares * usd1), movement("usd", shares * usd0, shares * usd1));
   }
 
   document.querySelector(".periods").addEventListener("click", (event) => {
@@ -526,6 +546,30 @@ function init() {
     current = btn.dataset.range;
     for (const el of document.querySelectorAll(".periods button")) {
       el.setAttribute("aria-pressed", el === btn ? "true" : "false");
+    }
+    arm();
+    refresh();
+  });
+
+  const sharesInput = document.querySelector("#shares");
+  try {
+    sharesInput.value = localStorage.getItem(SHARES_KEY) || "";
+  } catch {
+    // private mode: the field still works for this tab
+  }
+  sharesInput.addEventListener("input", () => {
+    try {
+      localStorage.setItem(SHARES_KEY, sharesInput.value);
+    } catch {
+      // ignore quota or private mode
+    }
+    updatePosition(last);
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      clearInterval(timer);
+      return;
     }
     arm();
     refresh();
