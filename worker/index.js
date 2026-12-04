@@ -7,7 +7,6 @@ const INTERVALS = new Set(["5m", "15m", "1h", "1d"]);
 
 const CORS = {
   "access-control-allow-origin": "*",
-  "access-control-allow-methods": "GET, OPTIONS",
   "cache-control": "max-age=60",
 };
 
@@ -20,9 +19,6 @@ function json(body, status) {
 
 export default {
   async fetch(request) {
-    if (request.method === "OPTIONS") {
-      return new Response(null, { status: 204, headers: CORS });
-    }
     if (request.method !== "GET") return json({ error: "method" }, 405);
 
     const url = new URL(request.url);
@@ -57,6 +53,7 @@ export default {
           "user-agent": "uber-brl-proxy",
         },
         signal: AbortSignal.timeout(15_000),
+        cf: { cacheTtl: 60, cacheEverything: true },
       });
     } catch {
       return json({ error: "upstream" }, 502);

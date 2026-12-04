@@ -1,6 +1,6 @@
 "use strict";
 
-// After `npx wrangler deploy`, put the workers.dev URL here. Localhost uses dev-proxy.mjs.
+// After `npx wrangler deploy`, put the workers.dev URL here.
 const PROXY_URL = "https://uber-brl-proxy.YOUR-SUBDOMAIN.workers.dev";
 
 const REFRESH_MS = 60_000;
@@ -88,15 +88,13 @@ function isLocalHost() {
 }
 
 function endpoint(symbol, spec) {
+  const BASE = isLocalHost() ? "http://127.0.0.1:8787" : PROXY_URL;
   const path = `/v8/finance/chart/${encodeURIComponent(symbol)}?range=${encodeURIComponent(spec.range)}&interval=${encodeURIComponent(spec.interval)}`;
-  if (isLocalHost()) return path;
-  return `${PROXY_URL.replace(/\/$/, "")}${path}`;
+  return `${BASE.replace(/\/$/, "")}${path}`;
 }
 
 function netMessage() {
-  return isLocalHost()
-    ? "Não foi possível buscar as cotações no proxy local."
-    : "Não foi possível buscar as cotações. Confira o Worker e PROXY_URL.";
+  return "Não foi possível buscar as cotações.";
 }
 
 async function load(spec) {
@@ -129,13 +127,7 @@ async function load(spec) {
 }
 
 function fmtAbs(kind, value) {
-  if (kind === "fx") {
-    return value.toLocaleString("pt-BR", {
-      minimumFractionDigits: 4,
-      maximumFractionDigits: 4,
-      signDisplay: "exceptZero",
-    });
-  }
+  if (kind === "fx") return fxFmt.format(value);
   return (kind === "usd" ? usdSign : brlSign).format(value);
 }
 
@@ -228,7 +220,6 @@ function init() {
   let painted = null;
   let priceChart = null;
   let pctChart = null;
-  let wasNarrow = false;
 
   if (typeof Chart !== "undefined") {
     Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
@@ -237,10 +228,6 @@ function init() {
 
   function setStatus(text) {
     status.textContent = text;
-  }
-
-  function isNarrow() {
-    return window.matchMedia("(max-width: 700px)").matches;
   }
 
   function setCard(name, value, move) {
@@ -265,8 +252,8 @@ function init() {
     pctChart = null;
   }
 
-  function axisTitle(text, color, show) {
-    return { display: show, text, color, font: { size: 11, weight: "500" } };
+  function axisTitle(text, color) {
+    return { display: true, text, color, font: { size: 11, weight: "500" } };
   }
 
   function draw(prev, canvas, config) {
@@ -277,8 +264,6 @@ function init() {
 
   function paint(model) {
     const { spec, stock, fx, rows } = model;
-    const narrow = isNarrow();
-    wasNarrow = narrow;
     const brl0 = rows[0].brl;
     const brl1 = rows[rows.length - 1].brl;
     const usd0 = stock[0].v;
@@ -292,16 +277,12 @@ function init() {
     document.querySelector('[data-card="brl"] [data-hint]').textContent =
       `Dólar usado neste preço: ${fxFmt.format(rows[rows.length - 1].fx)}`;
     document.querySelector("#bar-size").textContent = BAR[spec.interval] || "";
-    document.querySelector("#axes-note").textContent = narrow
-      ? " No celular, os eixos do dólar e do câmbio ficam de fora para o gráfico caber; as linhas finas continuam."
-      : "";
 
     document.querySelector("#chart-price").setAttribute(
       "aria-label",
       `UBER em reais a ${fmtValue("brl", brl1)}, variação ${pctFmt.format(brl1 / brl0 - 1)} no período.`,
     );
 
-    const showSide = !narrow;
     const priceConfig = {
       type: "line",
       data: {
@@ -358,7 +339,7 @@ function init() {
           y: {
             position: "left",
             grace: "6%",
-            title: axisTitle("R$", "rgba(226, 179, 64, 0.9)", true),
+            title: axisTitle("R$", "rgba(226, 179, 64, 0.9)"),
             ticks: {
               color: "rgba(226, 179, 64, 0.9)",
               maxTicksLimit: 6,
@@ -370,9 +351,8 @@ function init() {
           yUsd: {
             position: "right",
             weight: 1,
-            display: showSide,
             grace: "8%",
-            title: axisTitle("US$", "rgba(186, 198, 214, 0.75)", showSide),
+            title: axisTitle("US$", "rgba(186, 198, 214, 0.75)"),
             ticks: {
               color: "rgba(186, 198, 214, 0.7)",
               maxTicksLimit: 5,
@@ -385,9 +365,8 @@ function init() {
           yFx: {
             position: "right",
             weight: 2,
-            display: showSide,
             grace: "8%",
-            title: axisTitle("USD/BRL", "rgba(126, 184, 156, 0.75)", showSide),
+            title: axisTitle("USD/BRL", "rgba(126, 184, 156, 0.75)"),
             ticks: {
               color: "rgba(126, 184, 156, 0.7)",
               maxTicksLimit: 5,
@@ -551,18 +530,6 @@ function init() {
     arm();
     refresh();
   });
-
-  window.addEventListener("resize", () => {
-    const now = isNarrow();
-    if (now === wasNarrow || !last) return;
-    paint(last);
-  });
-
-  if (location.protocol === "file:") {
-    setStatus("Abra com node dev-proxy.mjs. Um arquivo aberto direto no navegador não busca as cotações.");
-    app.setAttribute("aria-busy", "false");
-    return;
-  }
 
   arm();
   refresh();
