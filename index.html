@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Preço da ação UBER em reais: cotação em dólar vezes o último câmbio USD/BRL, sem interpolar.">
+  <meta name="theme-color" content="#0c0f0d">
+  <title>UBER em Reais</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23101410'/%3E%3Ctext x='8' y='12' text-anchor='middle' font-size='8' font-family='Georgia,serif' fill='%23e2b340'%3ER$%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.2/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <main id="app" aria-busy="true">
+    <header class="top">
+      <div>
+        <p class="eyebrow">NYSE · USD/BRL</p>
+        <h1>UBER em Reais</h1>
+        <p class="lede">A ação da Uber em dólar, convertida pelo último câmbio já negociado naquele instante. O dólar não é interpolado.</p>
+        <label class="shares" for="shares">
+          <span>Minhas ações</span>
+          <input id="shares" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="0" aria-describedby="shares-hint">
+        </label>
+        <p id="shares-hint" class="shares-hint">Quantidade de UBER. Fica só neste navegador.</p>
+      </div>
+      <div class="periods" role="group" aria-label="Período">
+        <button type="button" data-range="1d" aria-pressed="true" title="1 dia, barras de 5 minutos">1D</button>
+        <button type="button" data-range="5d" aria-pressed="false" title="5 dias, barras de 15 minutos">5D</button>
+        <button type="button" data-range="1mo" aria-pressed="false" title="1 mês, barras de 1 hora">1M</button>
+        <button type="button" data-range="6mo" aria-pressed="false" title="6 meses, barras de 1 dia">6M</button>
+        <button type="button" data-range="1y" aria-pressed="false" title="1 ano, barras de 1 dia">1A</button>
+      </div>
+    </header>
+
+    <section class="cards" aria-label="Cotações">
+      <article class="card card-main" data-card="brl">
+        <h2>UBER em R$</h2>
+        <p class="value" data-value>—</p>
+        <p class="delta" data-delta>no período</p>
+        <p class="hint" data-hint></p>
+      </article>
+      <article class="card" data-card="usd">
+        <h2>UBER em US$</h2>
+        <p class="value" data-value>—</p>
+        <p class="delta" data-delta>no período</p>
+      </article>
+      <article class="card" data-card="fx">
+        <h2>USD/BRL</h2>
+        <p class="value" data-value>—</p>
+        <p class="delta" data-delta>no período</p>
+        <p class="hint">Última cotação. Pode ser depois do último negócio da UBER.</p>
+      </article>
+    </section>
+
+    <section class="cards" id="position" hidden aria-label="Posição">
+      <article class="card card-main" data-card="pos-brl">
+        <h2>Posição em R$</h2>
+        <p class="value" data-value>—</p>
+        <p class="delta" data-delta>no período</p>
+      </article>
+      <article class="card" data-card="pos-usd">
+        <h2>Posição em US$</h2>
+        <p class="value" data-value>—</p>
+        <p class="delta" data-delta>no período</p>
+      </article>
+    </section>
+
+    <section class="panel" aria-labelledby="price-title">
+      <div class="panel-head">
+        <h2 id="price-title">Preço</h2>
+        <p>A linha forte é a UBER em reais. As linhas finas são a ação em dólar e o câmbio, cada uma no próprio eixo. <span id="bar-size"></span></p>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="chart-price" role="img" aria-label="Preço da UBER em reais, com a ação em dólar e o câmbio em linhas finas"></canvas>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="pct-title">
+      <div class="panel-head">
+        <h2 id="pct-title">Altas e baixas</h2>
+        <p>Variação desde o primeiro ponto do período, no mesmo eixo. Os pontos marcam a máxima e a mínima de cada série.</p>
+      </div>
+      <div class="chart-wrap chart-wrap-short">
+        <canvas id="chart-pct" role="img" aria-label="Variação percentual da UBER em reais, da UBER em dólar e do câmbio"></canvas>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p id="status" role="status">Buscando cotações…</p>
+    <p class="fine">Fonte não oficial: Yahoo Finance (<code>UBER</code> e <code>BRL=X</code>). Cada negócio da UBER usa o último USD/BRL com horário igual ou anterior — o intervalo entre duas cotações do dólar não é preenchido. Horário intradiário de Brasília; no gráfico diário, a data é a do pregão em UTC. Atualiza a cada 60 segundos.</p>
+  </footer>
+  <noscript>Esta página precisa de JavaScript para buscar as cotações e desenhar os gráficos.</noscript>
+  <script src="app.js"></script>
+</body>
+</html>
